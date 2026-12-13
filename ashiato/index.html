@@ -62,7 +62,7 @@ input,select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px s
 .hist li{cursor:pointer}
 .yen{background:var(--warm);color:#fff;font:700 13px/1 system-ui;padding:5px 8px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 6px #0004;transform:translate(-50%,-100%);display:inline-block;position:relative}
 .yen::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--warm)}
-.yen.g{background:#2d6cdf}.yen.g::after{border-top-color:#2d6cdf}
+.yen.v{background:#1f4e3d;font-weight:500}.yen.v::after{border-top-color:#1f4e3d}.yen.g{background:#2d6cdf}.yen.g::after{border-top-color:#2d6cdf}
 .foot{color:var(--acc);opacity:.8}
 .dot{width:16px;height:16px;border-radius:50%;background:#2d6cdf;border:3px solid #fff;box-shadow:0 0 0 6px #2d6cdf33}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:9;background:#1b211e;color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;display:none}
@@ -168,7 +168,7 @@ function render(fit){
   }
   for(const s of sp){
     if(s.lat==null)continue;bounds.push([s.lat,s.lng]);
-    L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',iconSize:[0,0],html:'<span class="yen'+(s.g?' g':'')+'">'+yen(s.amt)+'</span>'})})
+    L.marker([s.lat,s.lng],{zIndexOffset:s.visit?-100:0,icon:L.divIcon({className:'',iconSize:[0,0],html:s.visit?'<span class="yen v">'+esc(s.memo)+'</span>':'<span class="yen'+(s.g?' g':'')+'">'+yen(s.amt)+'</span>'})})
       .on('click',()=>openSpend(s)).addTo(layer);
   }
 
@@ -176,7 +176,7 @@ function render(fit){
   $('dlabel').textContent=dname(day);
   $('sDist').textContent=(total(pts)/1000).toFixed(1)+'km';
   $('sYen').textContent=yen(sum);$('sG').textContent=yen(g);
-  $('list').innerHTML=sp.length?sp.map(s=>'<li data-id="'+esc(s.id)+'"><span class="t">'+hm(s.t)+'</span><span class="m">'+esc(s.memo||s.cat)+(s.g?'<span class="tag">元気さん</span>':'')+(s.auto?'<span class="tag">自動</span>':'')+(s.lat==null?'<span class="tag">場所なし</span>':'')+'</span><span class="a">'+yen(s.amt)+'</span></li>').join(''):'<li class="empty">この日の記録はまだありません。</li>';
+  $('list').innerHTML=sp.length?sp.map(s=>'<li data-id="'+esc(s.id)+'"><span class="t">'+hm(s.t)+'</span><span class="m">'+esc(s.memo||s.cat)+(s.g?'<span class="tag">元気さん</span>':'')+(s.auto?'<span class="tag">自動</span>':'')+(s.lat==null?'<span class="tag">場所なし</span>':'')+'</span><span class="a">'+(s.visit?'<span class="tag">立ち寄り</span>':yen(s.amt))+'</span></li>').join(''):'<li class="empty">この日の記録はまだありません。</li>';
   $('next').disabled=day>=dkey(Date.now());
   document.documentElement.style.setProperty('--sheet',Math.min($('sheet').offsetHeight,window.innerHeight*.62)-16+'px');
   map.invalidateSize();
@@ -275,7 +275,7 @@ $('copyCsv').onclick=async()=>{const sp=daySp(day);
 $('bkSave').onclick=()=>{const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ashiato-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('ファイルに保存しました');};
 $('bkLoad').onclick=()=>$('bkIn').click();
 function merge(j){if(!j||!Array.isArray(j.pts)||!Array.isArray(j.sp))throw 0;
-  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(!s||!s.id||!(+s.amt>0))return;if(!ids.has(s.id)){D.sp.push(s);return;}const o=D.sp.find(x=>x.id===s.id);if(o&&o.lat==null&&s.lat!=null){o.lat=s.lat;o.lng=s.lng;}});
+  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(!s||!s.id||!(+s.amt>0||s.visit))return;if(!ids.has(s.id)){D.sp.push(s);return;}const o=D.sp.find(x=>x.id===s.id);if(o&&o.lat==null&&s.lat!=null){o.lat=s.lat;o.lng=s.lng;}});
   const seen=new Set(D.pts.map(p=>p[0]));j.pts.forEach(p=>{if(Array.isArray(p)&&!seen.has(p[0]))D.pts.push(p);});D.pts.sort((a,b)=>a[0]-b[0]);save();}
 $('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));$('dMore').close();render(true);toast('戻しました');}catch(err){toast('バックアップファイルではありません');}e.target.value='';};
 $('moreBtn').onclick=()=>{let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||'').length/1024);}catch(e){}
