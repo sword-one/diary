@@ -95,7 +95,7 @@ input,select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px s
   <select id="cat"><option>食事</option><option>カフェ・おやつ</option><option>買い物</option><option>交通・駐車場</option><option>遊び・体験</option><option>その他</option></select>
   <label class="chk"><input type="checkbox" id="withG"> 元気さんと一緒</label>
   <label for="when">日時</label><input id="when" type="datetime-local">
-  <p class="note" id="where"></p>
+  <p class="note" id="where"></p><button type="button" class="big sub" id="dsPick" style="width:100%;margin-top:6px" hidden>地図で場所を選ぶ</button>
   <div class="row"><button type="button" class="big sub" id="dsDel" hidden>削除</button><button type="button" class="big sub" id="dsCancel">やめる</button><button class="big add" id="dsSave">保存</button></div>
 </form></dialog>
 
@@ -150,7 +150,7 @@ const foot='<svg width="10" height="16" viewBox="0 0 14 22"><ellipse cx="7" cy="
 
 function dayPts(k){return D.pts.filter(p=>dkey(p[0])===k).sort((a,b)=>a[0]-b[0]);}
 function daySp(k){return D.sp.filter(s=>dkey(s.t)===k).sort((a,b)=>a.t-b.t);}
-function segs(pts){const out=[];let cur=[];for(let i=0;i<pts.length;i++){if(i&&(pts[i][0]-pts[i-1][0]>20*60e3||dist(pts[i-1],pts[i])>3000)){if(cur.length)out.push(cur);cur=[];}cur.push(pts[i]);}if(cur.length)out.push(cur);return out;}
+function segs(pts){const out=[];let cur=[];for(let i=0;i<pts.length;i++){if(i&&(pts[i][0]-pts[i-1][0]>40*60e3||dist(pts[i-1],pts[i])/Math.max(1,(pts[i][0]-pts[i-1][0])/1000)>45)){if(cur.length)out.push(cur);cur=[];}cur.push(pts[i]);}if(cur.length)out.push(cur);return out;}
 function total(pts){let m=0;for(const s of segs(pts))for(let i=1;i<s.length;i++)m+=dist(s[i-1],s[i]);return m;}
 
 function render(fit){
@@ -171,7 +171,7 @@ function render(fit){
     L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',iconSize:[0,0],html:'<span class="yen'+(s.g?' g':'')+'">'+yen(s.amt)+'</span>'})})
       .on('click',()=>openSpend(s)).addTo(layer);
   }
-  if(fit&&bounds.length)map.fitBounds(bounds,{padding:[40,40],maxZoom:16});
+
   const sum=sp.reduce((a,s)=>a+s.amt,0),g=sp.filter(s=>s.g).reduce((a,s)=>a+s.amt,0);
   $('dlabel').textContent=dname(day);
   $('sDist').textContent=(total(pts)/1000).toFixed(1)+'km';
@@ -180,6 +180,7 @@ function render(fit){
   $('next').disabled=day>=dkey(Date.now());
   document.documentElement.style.setProperty('--sheet',Math.min($('sheet').offsetHeight,window.innerHeight*.62)-16+'px');
   map.invalidateSize();
+  if(fit&&bounds.length)map.fitBounds(bounds,{paddingTopLeft:[30,80],paddingBottomRight:[30,30],maxZoom:16});
 }
 $('list').onclick=e=>{const li=e.target.closest('li[data-id]');if(!li)return;const s=D.sp.find(x=>x.id===li.dataset.id);if(s){if(s.lat!=null)map.setView([s.lat,s.lng],17);openSpend(s);}};
 const shift=n=>{const[y,m,d]=day.split('-').map(Number);day=dkey(new Date(y,m-1,d+n));render(true);};
@@ -220,7 +221,7 @@ function openSpend(s,ll){
   $('amt').value=s?s.amt:'';$('memo').value=s?s.memo:'';$('cat').value=s?s.cat:'食事';
   $('withG').checked=s?!!s.g:(localStorage.getItem(KEY+'.g')==='1');
   $('when').value=localISO(s?s.t:Date.now());
-  $('dsDel').hidden=!s;
+  $('dsDel').hidden=!s;$('dsPick').hidden=!s;
   $('where').textContent=s?(s.lat!=null?'場所：地図のピンの位置':'場所なし'):(ll?'場所：地図で押した位置':(here?'場所：いまいる所（誤差 約'+Math.round(here[2])+'m）':'場所を取得中…'));
   $('dSpend').showModal();
   if(!s&&!ll){navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{showMe(p);$('where').textContent='場所：いまいる所（誤差 約'+Math.round(p.coords.accuracy)+'m）';},()=>{if(!here)$('where').textContent='場所が取れません。地図を長押しすると場所を選べます';},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});}
@@ -228,6 +229,9 @@ function openSpend(s,ll){
 }
 $('addBtn').onclick=()=>openSpend();
 map.on('contextmenu',e=>openSpend(null,[e.latlng.lat,e.latlng.lng]));
+let picking=null;
+$('dsPick').onclick=()=>{picking=editing;$('dSpend').close();toast('地図で場所をタップしてください');};
+map.on('click',e=>{if(!picking)return;picking.lat=+e.latlng.lat.toFixed(5);picking.lng=+e.latlng.lng.toFixed(5);picking=null;save();render(false);toast('場所を直しました');});
 $('dsCancel').onclick=()=>$('dSpend').close();
 $('dsDel').onclick=()=>{if(editing){D.sp=D.sp.filter(x=>x!==editing);save();render(false);}$('dSpend').close();};
 $('fSpend').onsubmit=e=>{e.preventDefault();
@@ -270,10 +274,10 @@ $('copyCsv').onclick=async()=>{const sp=daySp(day);
   try{await navigator.clipboard.writeText(rows.join('\n'));toast('コピーしました。Claudeに貼ると家計簿に入れられます');}catch(e){toast('コピーできませんでした');}};
 $('bkSave').onclick=()=>{const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ashiato-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('ファイルに保存しました');};
 $('bkLoad').onclick=()=>$('bkIn').click();
-$('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.pts||!j.sp)throw 0;
-  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(!ids.has(s.id))D.sp.push(s);});
-  const seen=new Set(D.pts.map(p=>p[0]));j.pts.forEach(p=>{if(!seen.has(p[0]))D.pts.push(p);});D.pts.sort((a,b)=>a[0]-b[0]);
-  save();$('dMore').close();render(true);toast('戻しました');}catch(err){toast('バックアップファイルではありません');}e.target.value='';};
+function merge(j){if(!j||!Array.isArray(j.pts)||!Array.isArray(j.sp))throw 0;
+  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(s&&s.id&&+s.amt>0&&!ids.has(s.id))D.sp.push(s);});
+  const seen=new Set(D.pts.map(p=>p[0]));j.pts.forEach(p=>{if(Array.isArray(p)&&!seen.has(p[0]))D.pts.push(p);});D.pts.sort((a,b)=>a[0]-b[0]);save();}
+$('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));$('dMore').close();render(true);toast('戻しました');}catch(err){toast('バックアップファイルではありません');}e.target.value='';};
 $('moreBtn').onclick=()=>{let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||'').length/1024);}catch(e){}
   $('usage').textContent='記録：'+D.pts.length.toLocaleString()+'地点・お金'+D.sp.length+'件（約'+kb+'KB）。データはこのiPhoneの中だけにあります。月1回バックアップがおすすめ。';$('dMore').showModal();};
 $('moreClose').onclick=()=>$('dMore').close();
@@ -289,10 +293,12 @@ $('histClose').onclick=()=>$('dHist').close();
 window.addEventListener('resize',()=>render(false));
 map.on('zoomend',()=>render(false));
 render(true);
-if(!dayPts(day).length&&!daySp(day).length)$('me').click();
+if(!location.search&&!dayPts(day).length&&!daySp(day).length)$('me').click();
 try{if(localStorage.getItem(KEY+'.rec')==='1')startRec();}catch(e){}
 // auto add from iPhone Shortcuts: ?amt=840&memo=KFC&card=Suica
 {const q=new URLSearchParams(location.search);const raw=q.get('amt');
+ const dat=q.get('data');
+ if(dat){history.replaceState(null,'',location.pathname);try{const b=atob(dat.replace(/-/g,'+').replace(/_/g,'/'));const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));merge(j);if(j.sp[0])day=dkey(j.sp[0].t);render(true);toast('記録を読み込みました');}catch(e){toast('読み込めませんでした');}}
  if(raw){history.replaceState(null,'',location.pathname);
   const amt=Math.round(parseFloat(String(raw).replace(/[^\d.]/g,''))||0);
   const memo=(q.get('memo')||'').trim().slice(0,60),card=(q.get('card')||'').trim().slice(0,30),now=Date.now();
