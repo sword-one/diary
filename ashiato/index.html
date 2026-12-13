@@ -176,7 +176,7 @@ function render(fit){
   $('dlabel').textContent=dname(day);
   $('sDist').textContent=(total(pts)/1000).toFixed(1)+'km';
   $('sYen').textContent=yen(sum);$('sG').textContent=yen(g);
-  $('list').innerHTML=sp.length?sp.map(s=>'<li data-id="'+esc(s.id)+'"><span class="t">'+hm(s.t)+'</span><span class="m">'+esc(s.memo||s.cat)+(s.g?'<span class="tag">元気さん</span>':'')+(s.lat==null?'<span class="tag">場所なし</span>':'')+'</span><span class="a">'+yen(s.amt)+'</span></li>').join(''):'<li class="empty">この日の記録はまだありません。</li>';
+  $('list').innerHTML=sp.length?sp.map(s=>'<li data-id="'+esc(s.id)+'"><span class="t">'+hm(s.t)+'</span><span class="m">'+esc(s.memo||s.cat)+(s.g?'<span class="tag">元気さん</span>':'')+(s.auto?'<span class="tag">自動</span>':'')+(s.lat==null?'<span class="tag">場所なし</span>':'')+'</span><span class="a">'+yen(s.amt)+'</span></li>').join(''):'<li class="empty">この日の記録はまだありません。</li>';
   $('next').disabled=day>=dkey(Date.now());
   document.documentElement.style.setProperty('--sheet',Math.min($('sheet').offsetHeight,window.innerHeight*.62)-16+'px');
   map.invalidateSize();
@@ -291,6 +291,17 @@ map.on('zoomend',()=>render(false));
 render(true);
 if(!dayPts(day).length&&!daySp(day).length)$('me').click();
 try{if(localStorage.getItem(KEY+'.rec')==='1')startRec();}catch(e){}
+// auto add from iPhone Shortcuts: ?amt=840&memo=KFC&card=Suica
+{const q=new URLSearchParams(location.search);const raw=q.get('amt');
+ if(raw){history.replaceState(null,'',location.pathname);
+  const amt=Math.round(parseFloat(String(raw).replace(/[^\d.]/g,''))||0);
+  const memo=(q.get('memo')||'').trim().slice(0,60),card=(q.get('card')||'').trim().slice(0,30),now=Date.now();
+  const dup=D.sp.some(s=>s.amt===amt&&s.memo===memo&&Math.abs(s.t-now)<3*60e3);
+  if(amt>0&&!dup){
+   const rec={id:now.toString(36)+Math.random().toString(36).slice(2,6),t:now,amt,memo:memo||'支払い',cat:/コーヒー|カフェ|ドトール|スタバ|タリーズ|コメダ/i.test(memo)?'カフェ・おやつ':/JR|駅|鉄道|バス|タクシー|駐車|パーキング/i.test(memo)?'交通・駐車場':'その他',g:false,lat:null,lng:null,card,auto:true};
+   D.sp.push(rec);save();day=dkey(now);render(false);toast('自動で記録 '+yen(amt)+'（場所を取得中…）');
+   navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{showMe(p);rec.lat=+p.coords.latitude.toFixed(5);rec.lng=+p.coords.longitude.toFixed(5);save();render(true);toast('自動で記録 '+yen(amt)+' '+memo);},()=>toast('記録しました（場所は取れませんでした）'),{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+  }}}
 }
 </script>
 </body>
