@@ -128,7 +128,28 @@ const KEY='ashiato.v1';
 const $=id=>document.getElementById(id);
 let D={pts:[],sp:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.pts)D=s;}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){toast('保存できません。容量がいっぱいかも。バックアップを取ってください');}};
+if(!D.del)D.del=[];if(!D.ps)D.ps=0;
+let SY=null;try{SY=JSON.parse(localStorage.getItem(KEY+'.sync')||'null');}catch(e){}
+let syncT=null,syncMsg='クラウド保存：未設定';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){toast('保存できません。容量がいっぱいかも。バックアップを取ってください');}if(SY){clearTimeout(syncT);syncT=setTimeout(push,1500);}};
+async function push(){if(!SY)return;
+  const pts=D.pts.filter(p=>p[0]>D.ps);const del=D.del.slice();
+  try{const r=await fetch(SY.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:SY.key,sp:D.sp,pts,del})});const j=await r.json();
+    if(j.error)throw new Error(j.error);
+    if(pts.length)D.ps=Math.max(D.ps,...pts.map(p=>p[0]));D.del=D.del.filter(x=>!del.includes(x));
+    try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){}
+    syncMsg='クラウド保存：済み（'+hm(Date.now())+'）';
+  }catch(e){syncMsg='クラウド保存：失敗（電波が戻ったら再送します）';}}
+async function pull(){if(!SY)return;
+  try{const r=await fetch(SY.url+'?key='+encodeURIComponent(SY.key));const j=await r.json();if(j.error)throw new Error(j.error);
+    const ids=new Set(D.sp.map(x=>x.id)),dl=new Set(D.del);let n=0;
+    (j.sp||[]).forEach(x=>{if(!ids.has(x.id)&&!dl.has(x.id)){D.sp.push(x);n++;}});
+    const seen=new Set(D.pts.map(p=>p[0]));(j.pts||[]).forEach(p=>{if(!seen.has(p[0])){D.pts.push(p);n++;}});
+    D.pts.sort((a,b)=>a[0]-b[0]);const mx=(j.pts||[]).reduce((m,p)=>Math.max(m,p[0]),0);
+    try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){}
+    syncMsg='クラウド保存：つながっています';if(n)render(false);
+    if(D.pts.some(p=>p[0]>mx)||D.sp.length>(j.sp||[]).length||D.del.length){if(D.ps>mx)D.ps=mx;push();}
+  }catch(e){syncMsg='クラウド保存：つながりません';}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const pad=n=>String(n).padStart(2,'0');
@@ -233,7 +254,7 @@ let picking=null;
 $('dsPick').onclick=()=>{picking=editing;$('dSpend').close();toast('地図で場所をタップしてください');};
 map.on('click',e=>{if(!picking)return;picking.lat=+e.latlng.lat.toFixed(5);picking.lng=+e.latlng.lng.toFixed(5);picking=null;save();render(false);toast('場所を直しました');});
 $('dsCancel').onclick=()=>$('dSpend').close();
-$('dsDel').onclick=()=>{if(editing){D.sp=D.sp.filter(x=>x!==editing);save();render(false);}$('dSpend').close();};
+$('dsDel').onclick=()=>{if(editing){D.sp=D.sp.filter(x=>x!==editing);D.del.push(editing.id);save();render(false);}$('dSpend').close();};
 $('fSpend').onsubmit=e=>{e.preventDefault();
   const amt=parseInt(String($('amt').value).replace(/[^0-9]/g,''),10);if(!amt){$('amt').focus();return;}
   const t=$('when').value?new Date($('when').value).getTime():Date.now();
@@ -279,7 +300,7 @@ function merge(j){if(!j||!Array.isArray(j.pts)||!Array.isArray(j.sp))throw 0;
   const seen=new Set(D.pts.map(p=>p[0]));j.pts.forEach(p=>{if(Array.isArray(p)&&!seen.has(p[0]))D.pts.push(p);});D.pts.sort((a,b)=>a[0]-b[0]);save();}
 $('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));$('dMore').close();render(true);toast('戻しました');}catch(err){toast('バックアップファイルではありません');}e.target.value='';};
 $('moreBtn').onclick=()=>{let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||'').length/1024);}catch(e){}
-  $('usage').textContent='記録：'+D.pts.length.toLocaleString()+'地点・お金'+D.sp.length+'件（約'+kb+'KB）。データはこのiPhoneの中だけにあります。月1回バックアップがおすすめ。';$('dMore').showModal();};
+  $('usage').textContent=syncMsg+'。記録：'+D.pts.length.toLocaleString()+'地点・お金'+D.sp.length+'件（約'+kb+'KB）。'+(SY?'スプレッドシートにも自動で保存されています。':'データはこのiPhoneの中だけにあります。月1回バックアップがおすすめ。');$('dMore').showModal();};
 $('moreClose').onclick=()=>$('dMore').close();
 
 // history
@@ -297,6 +318,10 @@ if(!location.search&&!dayPts(day).length&&!daySp(day).length)$('me').click();
 try{if(localStorage.getItem(KEY+'.rec')==='1')startRec();}catch(e){}
 // auto add from iPhone Shortcuts: ?amt=840&memo=KFC&card=Suica
 {const q=new URLSearchParams(location.search);const raw=q.get('amt');
+ const sy=q.get('sync');
+ if(sy){history.replaceState(null,'',location.pathname);try{const v=atob(sy.replace(/-/g,'+').replace(/_/g,'/')).split('|');if(!/^https:\/\/script\.google\.com\//.test(v[0])||!v[1])throw 0;SY={url:v[0],key:v[1]};localStorage.setItem(KEY+'.sync',JSON.stringify(SY));D.ps=0;toast('クラウド保存をつなぎました');}catch(e){toast('つなげませんでした');}}
+ pull();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull();});
  const dat=q.get('data');
  if(dat){history.replaceState(null,'',location.pathname);try{const b=atob(dat.replace(/-/g,'+').replace(/_/g,'/'));const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));merge(j);if(j.sp[0])day=dkey(j.sp[0].t);render(true);toast('記録を読み込みました');}catch(e){toast('読み込めませんでした');}}
  if(raw){history.replaceState(null,'',location.pathname);
