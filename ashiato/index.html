@@ -275,7 +275,7 @@ $('copyCsv').onclick=async()=>{const sp=daySp(day);
 $('bkSave').onclick=()=>{const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ashiato-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('ファイルに保存しました');};
 $('bkLoad').onclick=()=>$('bkIn').click();
 function merge(j){if(!j||!Array.isArray(j.pts)||!Array.isArray(j.sp))throw 0;
-  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(s&&s.id&&+s.amt>0&&!ids.has(s.id))D.sp.push(s);});
+  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(!s||!s.id||!(+s.amt>0))return;if(!ids.has(s.id)){D.sp.push(s);return;}const o=D.sp.find(x=>x.id===s.id);if(o&&o.lat==null&&s.lat!=null){o.lat=s.lat;o.lng=s.lng;}});
   const seen=new Set(D.pts.map(p=>p[0]));j.pts.forEach(p=>{if(Array.isArray(p)&&!seen.has(p[0]))D.pts.push(p);});D.pts.sort((a,b)=>a[0]-b[0]);save();}
 $('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{merge(JSON.parse(await f.text()));$('dMore').close();render(true);toast('戻しました');}catch(err){toast('バックアップファイルではありません');}e.target.value='';};
 $('moreBtn').onclick=()=>{let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||'').length/1024);}catch(e){}
