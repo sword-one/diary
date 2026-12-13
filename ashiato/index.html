@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>あしあと</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="あしあと">
+<meta name="theme-color" content="#1f4e3d">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#fff;--ink:#1b211e;--mut:#6a736e;--line:#e3e7e4;--acc:#1f4e3d;--warm:#e2572b;--soft:#eef3f0}
+@media(prefers-color-scheme:dark){:root{--bg:#141816;--ink:#e8ece9;--mut:#9aa39e;--line:#2c3430;--acc:#7cc39d;--soft:#1e2622}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;bottom:var(--sheet,240px);z-index:0;background:#dde3df}
+header{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;gap:8px;align-items:center;pointer-events:none}
+header>*{pointer-events:auto}
+.pill{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:0 2px 10px #0002;font-size:15px;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:6px}
+#rec{font-weight:700}
+#rec.on{background:var(--warm);color:#fff;border-color:var(--warm)}
+#rec.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:bl 1.2s infinite}
+@keyframes bl{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#rec.on::before{animation:none}}
+#me{margin-left:auto;width:44px;justify-content:center;padding:0}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0002;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);max-height:62vh;overflow-y:auto}
+.day{display:flex;align-items:center;gap:6px}
+.day b{flex:1;text-align:center;font-size:18px}
+button{font:inherit;color:inherit;cursor:pointer}
+.nav{background:var(--soft);border:0;border-radius:12px;width:44px;height:44px;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.stats div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.stats small{display:block;color:var(--mut);font-size:12px}
+.stats strong{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stats .money strong{color:var(--warm)}
+.acts{display:flex;gap:8px}
+.big{flex:1;min-height:50px;border-radius:14px;border:0;font-weight:700;font-size:16px}
+.add{background:var(--warm);color:#fff}
+.sub{background:var(--soft)}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li .t{color:var(--mut);font-size:13px;width:3.2em;font-variant-numeric:tabular-nums}
+li .m{flex:1}
+li .a{font-weight:700;font-variant-numeric:tabular-nums}
+.tag{font-size:12px;background:var(--soft);color:var(--acc);border-radius:6px;padding:1px 6px;margin-left:4px}
+.empty{color:var(--mut);font-size:14px;padding:8px 0}
+dialog{border:0;border-radius:18px;padding:18px;width:min(92vw,420px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0006}
+dialog h2{margin:0 0 10px;font-size:19px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink)}
+#amt{font-size:28px;font-weight:700}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px;margin-top:12px}
+.chk input{width:22px;min-height:22px}
+.row{display:flex;gap:8px;margin-top:16px}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.hist li{cursor:pointer}
+.yen{background:var(--warm);color:#fff;font:700 13px/1 system-ui;padding:5px 8px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 6px #0004;transform:translate(-50%,-100%);display:inline-block;position:relative}
+.yen::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--warm)}
+.yen.g{background:#2d6cdf}.yen.g::after{border-top-color:#2d6cdf}
+.foot{color:var(--acc);opacity:.8}
+.dot{width:16px;height:16px;border-radius:50%;background:#2d6cdf;border:3px solid #fff;box-shadow:0 0 0 6px #2d6cdf33}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:9;background:#1b211e;color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;display:none}
+:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<header>
+  <button id="rec" class="pill">記録スタート</button>
+  <button id="hist" class="pill">履歴</button>
+  <button id="me" class="pill" aria-label="現在地">◎</button>
+</header>
+<section id="sheet">
+  <div class="day"><button class="nav" id="prev" aria-label="前の日">‹</button><b id="dlabel">今日</b><button class="nav" id="next" aria-label="次の日">›</button></div>
+  <div class="stats">
+    <div><small>移動距離</small><strong id="sDist">0km</strong></div>
+    <div class="money"><small>使ったお金</small><strong id="sYen">¥0</strong></div>
+    <div><small>元気さんと</small><strong id="sG">¥0</strong></div>
+  </div>
+  <div class="acts"><button class="big add" id="addBtn">＋ お金を記録</button><button class="big sub" id="moreBtn">取り込み・保存</button></div>
+  <ul id="list"></ul>
+</section>
+
+<dialog id="dSpend"><form method="dialog" id="fSpend">
+  <h2 id="dsTitle">お金を記録</h2>
+  <label for="amt">金額（円）</label><input id="amt" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required>
+  <label for="memo">なにに</label><input id="memo" placeholder="ランチ、カフェ、駐車場 など" autocomplete="off">
+  <label for="cat">カテゴリ</label>
+  <select id="cat"><option>食事</option><option>カフェ・おやつ</option><option>買い物</option><option>交通・駐車場</option><option>遊び・体験</option><option>その他</option></select>
+  <label class="chk"><input type="checkbox" id="withG"> 元気さんと一緒</label>
+  <label for="when">日時</label><input id="when" type="datetime-local">
+  <p class="note" id="where"></p>
+  <div class="row"><button type="button" class="big sub" id="dsDel" hidden>削除</button><button type="button" class="big sub" id="dsCancel">やめる</button><button class="big add" id="dsSave">保存</button></div>
+</form></dialog>
+
+<dialog id="dMore"><div>
+  <h2>取り込み・保存</h2>
+  <label>通った道を取り込む（GPX / Googleマップのタイムライン JSON）</label>
+  <input type="file" id="fileIn" accept=".gpx,.json,application/json,application/gpx+xml,text/xml">
+  <p class="note">アプリを閉じている間の道は、ここから取り込むと線でつながります。</p>
+  <label>この日の支出をコピー（家計簿用）</label>
+  <button class="big sub" id="copyCsv" style="width:100%">CSVをコピー</button>
+  <label>バックアップ</label>
+  <div class="row" style="margin-top:0"><button class="big sub" id="bkSave">保存する</button><button class="big sub" id="bkLoad">戻す</button></div>
+  <input type="file" id="bkIn" accept=".json,application/json" hidden>
+  <p class="note" id="usage"></p>
+  <div class="row"><button class="big sub" id="moreClose">閉じる</button></div>
+</div></dialog>
+
+<dialog id="dHist"><div>
+  <h2>お出かけ履歴</h2>
+  <ul class="hist" id="hlist"></ul>
+  <div class="row"><button class="big sub" id="histClose">閉じる</button></div>
+</div></dialog>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const KEY='ashiato.v1';
+const $=id=>document.getElementById(id);
+let D={pts:[],sp:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.pts)D=s;}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){toast('保存できません。容量がいっぱいかも。バックアップを取ってください');}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const pad=n=>String(n).padStart(2,'0');
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes());};
+const W='日月火水木金土';
+const dname=k=>{const[y,m,d]=k.split('-').map(Number);const dt=new Date(y,m-1,d);return (k===dkey(Date.now())?'今日 ':'')+m+'/'+d+'('+W[dt.getDay()]+')';};
+const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,x=(b[2]-a[2])*r*Math.cos((a[1]+b[1])/2*r),y=(b[1]-a[1])*r;return Math.sqrt(x*x+y*y)*R;};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600);}
+
+// map
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([35.17,136.91],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+let meMarker=null,here=null;
+
+let day=dkey(Date.now());
+const foot='<svg width="10" height="16" viewBox="0 0 14 22"><ellipse cx="7" cy="13" rx="5" ry="7" fill="currentColor"/><circle cx="3" cy="3.5" r="1.8" fill="currentColor"/><circle cx="7" cy="2" r="2" fill="currentColor"/><circle cx="11" cy="3.5" r="1.8" fill="currentColor"/></svg>';
+
+function dayPts(k){return D.pts.filter(p=>dkey(p[0])===k).sort((a,b)=>a[0]-b[0]);}
+function daySp(k){return D.sp.filter(s=>dkey(s.t)===k).sort((a,b)=>a.t-b.t);}
+function segs(pts){const out=[];let cur=[];for(let i=0;i<pts.length;i++){if(i&&(pts[i][0]-pts[i-1][0]>20*60e3||dist(pts[i-1],pts[i])>3000)){if(cur.length)out.push(cur);cur=[];}cur.push(pts[i]);}if(cur.length)out.push(cur);return out;}
+function total(pts){let m=0;for(const s of segs(pts))for(let i=1;i<s.length;i++)m+=dist(s[i-1],s[i]);return m;}
+
+function render(fit){
+  layer.clearLayers();
+  const pts=dayPts(day),sp=daySp(day),bounds=[];
+  for(const s of segs(pts)){
+    const ll=s.map(p=>[p[1],p[2]]);bounds.push(...ll);
+    L.polyline(ll,{color:'#1f4e3d',weight:5,opacity:.55}).addTo(layer);
+    // footprints every ~120m, alternating left/right
+    let acc=0,n=0;const step=Math.max(40,40075016*Math.cos(map.getCenter().lat*Math.PI/180)/2**(map.getZoom()+8)*34);
+    for(let i=1;i<s.length;i++){acc+=dist(s[i-1],s[i]);if(acc>=step){acc=0;n++;
+      const ang=Math.atan2((s[i][2]-s[i-1][2])*Math.cos(s[i][1]*Math.PI/180),s[i][1]-s[i-1][1])*180/Math.PI;
+      L.marker([s[i][1],s[i][2]],{interactive:false,icon:L.divIcon({className:'foot',iconSize:[10,16],html:'<div style="transform:rotate('+ang+'deg) translateX('+(n%2?4:-4)+'px)">'+foot+'</div>'})}).addTo(layer);}}
+    if(s.length>1){L.circleMarker(ll[0],{radius:6,color:'#fff',weight:2,fillColor:'#1f4e3d',fillOpacity:1}).bindTooltip('出発 '+hm(s[0][0])).addTo(layer);}
+  }
+  for(const s of sp){
+    if(s.lat==null)continue;bounds.push([s.lat,s.lng]);
+    L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',iconSize:[0,0],html:'<span class="yen'+(s.g?' g':'')+'">'+yen(s.amt)+'</span>'})})
+      .on('click',()=>openSpend(s)).addTo(layer);
+  }
+  if(fit&&bounds.length)map.fitBounds(bounds,{padding:[40,40],maxZoom:16});
+  const sum=sp.reduce((a,s)=>a+s.amt,0),g=sp.filter(s=>s.g).reduce((a,s)=>a+s.amt,0);
+  $('dlabel').textContent=dname(day);
+  $('sDist').textContent=(total(pts)/1000).toFixed(1)+'km';
+  $('sYen').textContent=yen(sum);$('sG').textContent=yen(g);
+  $('list').innerHTML=sp.length?sp.map(s=>'<li data-id="'+esc(s.id)+'"><span class="t">'+hm(s.t)+'</span><span class="m">'+esc(s.memo||s.cat)+(s.g?'<span class="tag">元気さん</span>':'')+(s.lat==null?'<span class="tag">場所なし</span>':'')+'</span><span class="a">'+yen(s.amt)+'</span></li>').join(''):'<li class="empty">この日の記録はまだありません。</li>';
+  $('next').disabled=day>=dkey(Date.now());
+  document.documentElement.style.setProperty('--sheet',Math.min($('sheet').offsetHeight,window.innerHeight*.62)-16+'px');
+  map.invalidateSize();
+}
+$('list').onclick=e=>{const li=e.target.closest('li[data-id]');if(!li)return;const s=D.sp.find(x=>x.id===li.dataset.id);if(s){if(s.lat!=null)map.setView([s.lat,s.lng],17);openSpend(s);}};
+const shift=n=>{const[y,m,d]=day.split('-').map(Number);day=dkey(new Date(y,m-1,d+n));render(true);};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+
+// location
+let watch=null,wake=null;
+function showMe(p){here=[p.coords.latitude,p.coords.longitude,p.coords.accuracy];
+  if(!meMarker)meMarker=L.marker([here[0],here[1]],{icon:L.divIcon({className:'',iconSize:[16,16],html:'<div class="dot"></div>'}),interactive:false}).addTo(map);
+  else meMarker.setLatLng([here[0],here[1]]);}
+function onPos(p){showMe(p);
+  if(p.coords.accuracy>60)return;
+  const pt=[Date.now(),+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5)];
+  const last=D.pts[D.pts.length-1];
+  if(last&&dist(last,pt)<12)return;
+  D.pts.push(pt);save();if(day===dkey(pt[0]))render(false);}
+async function lockOn(){try{if('wakeLock'in navigator)wake=await navigator.wakeLock.request('screen');}catch(e){}}
+function startRec(){
+  if(!navigator.geolocation){toast('この端末は位置情報が使えません');return;}
+  watch=navigator.geolocation.watchPosition(onPos,err=>{toast(err.code===1?'位置情報が許可されていません（設定→プライバシー→位置情報）':'位置が取れません');stopRec();},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  $('rec').classList.add('on');$('rec').textContent='記録中（止める）';lockOn();
+  try{localStorage.setItem(KEY+'.rec','1');}catch(e){}
+  day=dkey(Date.now());render(false);toast('記録中。画面を開いたままにしてください');}
+function stopRec(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;
+  $('rec').classList.remove('on');$('rec').textContent='記録スタート';
+  try{wake&&wake.release();localStorage.removeItem(KEY+'.rec');}catch(e){}wake=null;}
+$('rec').onclick=()=>watch==null?startRec():stopRec();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watch!=null)lockOn();});
+$('me').onclick=()=>{if(here){map.setView([here[0],here[1]],16);return;}
+  navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{showMe(p);map.setView([here[0],here[1]],16);},()=>toast('位置が取れません'),{enableHighAccuracy:true,timeout:15000});};
+
+// spend dialog
+let editing=null,pick=null;
+const localISO=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());};
+function openSpend(s,ll){
+  editing=s||null;pick=ll||null;
+  $('dsTitle').textContent=s?'記録を直す':'お金を記録';
+  $('amt').value=s?s.amt:'';$('memo').value=s?s.memo:'';$('cat').value=s?s.cat:'食事';
+  $('withG').checked=s?!!s.g:(localStorage.getItem(KEY+'.g')==='1');
+  $('when').value=localISO(s?s.t:Date.now());
+  $('dsDel').hidden=!s;
+  $('where').textContent=s?(s.lat!=null?'場所：地図のピンの位置':'場所なし'):(ll?'場所：地図で押した位置':(here?'場所：いまいる所（誤差 約'+Math.round(here[2])+'m）':'場所を取得中…'));
+  $('dSpend').showModal();
+  if(!s&&!ll){navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{showMe(p);$('where').textContent='場所：いまいる所（誤差 約'+Math.round(p.coords.accuracy)+'m）';},()=>{if(!here)$('where').textContent='場所が取れません。地図を長押しすると場所を選べます';},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});}
+  setTimeout(()=>$('amt').focus(),50);
+}
+$('addBtn').onclick=()=>openSpend();
+map.on('contextmenu',e=>openSpend(null,[e.latlng.lat,e.latlng.lng]));
+$('dsCancel').onclick=()=>$('dSpend').close();
+$('dsDel').onclick=()=>{if(editing){D.sp=D.sp.filter(x=>x!==editing);save();render(false);}$('dSpend').close();};
+$('fSpend').onsubmit=e=>{e.preventDefault();
+  const amt=parseInt(String($('amt').value).replace(/[^0-9]/g,''),10);if(!amt){$('amt').focus();return;}
+  const t=$('when').value?new Date($('when').value).getTime():Date.now();
+  const g=$('withG').checked;try{localStorage.setItem(KEY+'.g',g?'1':'0');}catch(e){}
+  if(editing){Object.assign(editing,{amt,memo:$('memo').value.trim(),cat:$('cat').value,g,t});}
+  else{const pos=pick||(here?[here[0],here[1]]:null);
+    D.sp.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,amt,memo:$('memo').value.trim(),cat:$('cat').value,g,lat:pos?+pos[0].toFixed(5):null,lng:pos?+pos[1].toFixed(5):null});}
+  save();day=dkey(t);$('dSpend').close();render(!editing);toast('記録しました '+yen(amt));};
+
+// import
+function parseGpx(txt){const x=new DOMParser().parseFromString(txt,'application/xml');const out=[];
+  for(const p of x.querySelectorAll('trkpt,rtept')){const tm=p.querySelector('time');const t=tm?Date.parse(tm.textContent):NaN;if(!isNaN(t))out.push([t,+(+p.getAttribute('lat')).toFixed(5),+(+p.getAttribute('lon')).toFixed(5)]);}return out;}
+function parseLL(v){if(typeof v!=='string')return null;const m=v.match(/(-?\d+\.\d+)\s*°?\s*,\s*(-?\d+\.\d+)/);return m?[+(+m[1]).toFixed(5),+(+m[2]).toFixed(5)]:null;}
+function parseGoogle(j){const out=[];
+  (function walk(o,base){
+    if(Array.isArray(o)){o.forEach(v=>walk(v,base));return;}
+    if(!o||typeof o!=='object')return;
+    let t=o.timestampMs?+o.timestampMs:Date.parse(o.time||o.timestamp||o.startTime||'');if(isNaN(t))t=base;
+    if(o.durationMinutesOffsetFromStartTime!=null&&base)t=base+(+o.durationMinutesOffsetFromStartTime)*60e3;
+    if(o.latitudeE7!=null&&o.longitudeE7!=null&&t)out.push([t,+(o.latitudeE7/1e7).toFixed(5),+(o.longitudeE7/1e7).toFixed(5)]);
+    for(const k of['point','latLng','LatLng','placeLocation']){const ll=parseLL(o[k]);if(ll&&t)out.push([t,ll[0],ll[1]]);}
+    const nb=Date.parse(o.startTime||'');const b=isNaN(nb)?t:nb;
+    for(const k in o)if(o[k]&&typeof o[k]==='object')walk(o[k],b);
+  })(j,0);return out;}
+$('fileIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const txt=await f.text();let pts=/^\s*[\[{]/.test(txt)?parseGoogle(JSON.parse(txt)):parseGpx(txt);
+    const seen=new Set(D.pts.map(p=>p[0]+','+p[1]));let n=0;
+    for(const p of pts){const k=p[0]+','+p[1];if(!seen.has(k)){seen.add(k);D.pts.push(p);n++;}}
+    D.pts.sort((a,b)=>a[0]-b[0]);save();
+    if(pts.length){day=dkey(pts[pts.length-1][0]);}
+    $('dMore').close();render(true);toast(n?n+'地点を取り込みました':'取り込める位置が見つかりませんでした');
+  }catch(err){toast('読み込めませんでした（形式を確認してください）');}
+  e.target.value='';};
+
+// export / backup
+$('copyCsv').onclick=async()=>{const sp=daySp(day);
+  const rows=['日付,時刻,品目,金額,カテゴリ,元気さんと,緯度,経度',...sp.map(s=>[dkey(s.t),hm(s.t),'"'+String(s.memo||'').replace(/"/g,'""')+'"',s.amt,s.cat,s.g?'はい':'',s.lat??'',s.lng??''].join(','))];
+  try{await navigator.clipboard.writeText(rows.join('\n'));toast('コピーしました。Claudeに貼ると家計簿に入れられます');}catch(e){toast('コピーできませんでした');}};
+$('bkSave').onclick=()=>{const b=new Blob([JSON.stringify(D)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ashiato-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();toast('ファイルに保存しました');};
+$('bkLoad').onclick=()=>$('bkIn').click();
+$('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.pts||!j.sp)throw 0;
+  const ids=new Set(D.sp.map(s=>s.id));j.sp.forEach(s=>{if(!ids.has(s.id))D.sp.push(s);});
+  const seen=new Set(D.pts.map(p=>p[0]));j.pts.forEach(p=>{if(!seen.has(p[0]))D.pts.push(p);});D.pts.sort((a,b)=>a[0]-b[0]);
+  save();$('dMore').close();render(true);toast('戻しました');}catch(err){toast('バックアップファイルではありません');}e.target.value='';};
+$('moreBtn').onclick=()=>{let kb=0;try{kb=Math.round((localStorage.getItem(KEY)||'').length/1024);}catch(e){}
+  $('usage').textContent='記録：'+D.pts.length.toLocaleString()+'地点・お金'+D.sp.length+'件（約'+kb+'KB）。データはこのiPhoneの中だけにあります。月1回バックアップがおすすめ。';$('dMore').showModal();};
+$('moreClose').onclick=()=>$('dMore').close();
+
+// history
+$('hist').onclick=()=>{const days=new Set([...D.pts.map(p=>dkey(p[0])),...D.sp.map(s=>dkey(s.t))]);
+  const ks=[...days].sort().reverse();
+  $('hlist').innerHTML=ks.length?ks.map(k=>{const sp=daySp(k);return '<li data-k="'+k+'"><span class="m">'+esc(dname(k))+(sp.some(s=>s.g)?'<span class="tag">元気さん</span>':'')+'</span><span class="t" style="width:auto">'+(total(dayPts(k))/1000).toFixed(1)+'km</span><span class="a">'+yen(sp.reduce((a,s)=>a+s.amt,0))+'</span></li>';}).join(''):'<li class="empty">まだ記録がありません。</li>';
+  $('dHist').showModal();};
+$('hlist').onclick=e=>{const li=e.target.closest('li[data-k]');if(li){day=li.dataset.k;$('dHist').close();render(true);}};
+$('histClose').onclick=()=>$('dHist').close();
+
+window.addEventListener('resize',()=>render(false));
+map.on('zoomend',()=>render(false));
+render(true);
+if(!dayPts(day).length&&!daySp(day).length)$('me').click();
+try{if(localStorage.getItem(KEY+'.rec')==='1')startRec();}catch(e){}
+}
+</script>
+</body>
+</html>
